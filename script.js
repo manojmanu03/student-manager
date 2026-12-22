@@ -1,4 +1,4 @@
-const apiUrl = "https://ca3e78ea1dddbf974b5b.free.beeceptor.com/api/users";
+// const apiUrl = "https://ca3e78ea1dddbf974b5b.free.beeceptor.com/api/users";
 let currentEditId = null; // Tracks whether we are adding (null) or editing (student.id)
 
 window.addEventListener("DOMContentLoaded", handleListing);
