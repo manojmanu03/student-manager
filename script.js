@@ -1,109 +1,98 @@
-const apiUrl = "https://ca3e78ea1dddbf974b5b.free.beeceptor.com/api/users";
-let currentEditId = null; // Tracks whether we are adding (null) or editing (student.id)
+const apiUrl = "https://ca7d0af86f193282c272.free.beeceptor.com/api/users";
+let editid = null;
 
-window.addEventListener("DOMContentLoaded", handleListing);
+function updateCounter() {
+	const count = document.querySelectorAll("#ul .users").length;
+	document.getElementById('numbers').innerHTML = count;
+}
+
+window.addEventListener("DOMContentLoaded", () => {
+	axios.get(apiUrl)
+		.then(res => {
+			res.data.forEach(user => {
+				displayUsers(user);
+			});
+			updateCounter();
+		})
+		.catch(err => {
+			console.log(err);
+		});
+});
+
+function displayUsers(user) {
+	const ul = document.getElementById('ul');
+	const li = document.createElement('li');
+	li.id = user.id;
+	li.className = "users";
+	li.textContent = `${user.name} ${user.phone} ${user.address} `;
+
+	//edit
+	const editbtn = document.createElement("button");
+	editbtn.className = "editbtn";
+	editbtn.textContent = "Edit";
+    //delete button 
+	const deletebtn = document.createElement("button");
+	deletebtn.className = "deletebtn";
+	deletebtn.textContent = "Delete";
+
+	editbtn.addEventListener("click", function () {
+		document.querySelectorAll(".deletebtn").forEach(btn => btn.disabled = false);
+
+		document.getElementById("studentName").value = user.name;
+		document.getElementById("studentPhone").value = user.phone;
+		document.getElementById('studentAddress').value = user.address;
+		editid = user.id;
+		deletebtn.disabled = true;
+	});
+
+	// Delete button click
+	deletebtn.addEventListener("click", function () {
+		deletebtn.disabled = true;
+		axios.delete(`${apiUrl}/${user.id}`)
+			.then(() => {
+				li.remove();
+				updateCounter();
+			})
+			.catch(err => {
+				deletebtn.disabled = false;
+				console.log(err);
+			});
+	});
+
+	li.append(editbtn, deletebtn);
+	ul.appendChild(li);
+}
 
 function handleFormSubmission(event) {
-    event.preventDefault();
+	event.preventDefault();
+	const user = {
+		name: document.getElementById("studentName").value,
+		phone: document.getElementById('studentPhone').value,
+		address: document.getElementById("studentAddress").value
+	};
 
-    const user = {
-        name: event.target.studentName.value,
-        phone: event.target.studentPhone.value,
-        address: event.target.studentAddress.value
-    };
-
-    if (currentEditId) {
-        // Update existing student
-        axios
-            .put(`${apiUrl}/${currentEditId}`, user)
-            .then(res => {
-                console.log("Updated:", res.data);
-                resetFormState(event.target);
-                handleListing();
-            })
-            .catch(err => {
-                console.error("Error updating student:", err);
-            });
-    } else {
-        // Create new student
-        axios
-            .post(apiUrl, user)
-            .then(res => {
-                console.log("Added:", res.data);
-                event.target.reset();
-                handleListing();
-            })
-            .catch(err => {
-                console.error("Error adding student:", err);
-            });
-    }
+	if (editid) {
+		axios.put(`${apiUrl}/${editid}`, user)
+			.then(() => {
+				document.getElementById(editid).remove();
+				displayUsers({ id: editid, ...user });
+				editid = null;
+				event.target.reset();
+			})
+			.catch(err => {
+				console.log(err);
+			});
+	} else {
+		axios.post(apiUrl, user)
+			.then((res) => {
+				displayUsers(res.data);
+				updateCounter();
+				event.target.reset();
+			})
+			.catch(err => {
+				console.log(err);
+			});
+	}
 }
 
-function handleListing() {
-    axios
-        .get(apiUrl)
-        .then(res => {
-            const num=document.getElementById("numbers");
-            num.innerHTML=res.data.length;
-            const users = res.data;
-            const listElement = document.getElementById("addedStudents");
-            listElement.innerHTML = "";
-
-            users.forEach(student => {
-                if (!student.name && !student.phone && !student.address) return;
-
-                const li = document.createElement("li");
-                li.textContent = `${student.name} - ${student.phone} (${student.address}) `;
-
-                // Edit button
-                const editBtn = document.createElement("button");
-                editBtn.textContent = "Edit";
-                editBtn.onclick = () => handleEdit(student);
-
-                // Delete button
-                const deleteBtn = document.createElement("button");
-                deleteBtn.textContent = "Delete";
-                deleteBtn.onclick = () => handleDelete(student.id);
-
-                li.appendChild(editBtn);
-                li.appendChild(deleteBtn);
-                listElement.appendChild(li);
-            });
-        })
-        .catch(err => {
-            console.error("Could not fetch student records:", err);
-        });
-}
-
-function handleEdit(student) {
-    // Populate the form inputs with the selected student's data
-    document.getElementById("studentName").value = student.name;
-    document.getElementById("studentPhone").value = student.phone;
-    document.getElementById("studentAddress").value = student.address;
-
-    // Store the ID and update the submit button label
-    currentEditId = student.id;
-    document.querySelector("form button").textContent = "Update";
-}
-
-function handleDelete(id) {
-    axios
-        .delete(`${apiUrl}/${id}`)
-        .then(() => {
-            console.log("Deleted student:", id);
-            // If the user deleted the record currently being edited, reset the form
-            if (currentEditId === id) {
-                resetFormState(document.querySelector("form"));
-            }
-            handleListing();
-        })
-        .catch(err => {
-            console.error("Error deleting student:", err);
-        });
-}
-
-function resetFormState(form) {
-    form.reset();
-    currentEditId = null;
-    form.querySelector("button").textContent = "Add";
-}
+window.handleFormSubmission = handleFormSubmission;
